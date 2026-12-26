@@ -31,6 +31,7 @@ from requests.utils import (
     iter_slices,
     parse_dict_header,
     parse_header_links,
+    parse_list_header,
     prepend_scheme_if_needed,
     requote_uri,
     select_proxy,
@@ -570,10 +571,33 @@ def test_select_proxies(url, expected, proxies):
     (
         ('foo="is a fish", bar="as well"', {"foo": "is a fish", "bar": "as well"}),
         ("key_without_value", {"key_without_value": None}),
+        # Only one layer of quoting/escaping is removed: a value that
+        # itself starts and ends with a quote keeps those quotes.
+        (r'realm="\"API\""', {"realm": '"API"'}),
+        (r'foo="\"\""', {"foo": '""'}),
+        (r'foo="\"a\\b\""', {"foo": r'"a\b"'}),
+        (r'foo="a\\b"', {"foo": r"a\b"}),
+        (r'foo="a\"b"', {"foo": 'a"b'}),
+        ('foo=""', {"foo": ""}),
+        ('foo="', {"foo": '"'}),
     ),
 )
 def test_parse_dict_header(value, expected):
     assert parse_dict_header(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    (
+        ('token, "quoted value"', ["token", "quoted value"]),
+        (r'"\"API\""', ['"API"']),
+        (r'"\"a\\b\""', [r'"a\b"']),
+        ('""', [""]),
+        ('"', ['"']),
+    ),
+)
+def test_parse_list_header(value, expected):
+    assert parse_list_header(value) == expected
 
 
 @pytest.mark.parametrize(

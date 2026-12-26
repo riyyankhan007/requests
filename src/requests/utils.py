@@ -430,8 +430,14 @@ def parse_list_header(value: str) -> list[str]:
     """
     result: list[str] = []
     for item in _parse_list_header(value):
-        if item[:1] == item[-1:] == '"':
-            item = unquote_header_value(item[1:-1])
+        # parse_http_list() already removes backslash escapes inside a
+        # quoted-string while keeping the outer quotes, so only the
+        # outer quotes remain to be stripped here. Passing the inner
+        # value to unquote_header_value() would strip a second layer
+        # of quotes/escapes from values that themselves start and end
+        # with a quote character.
+        if len(item) > 1 and item[:1] == item[-1:] == '"':
+            item = item[1:-1]
         result.append(item)
     return result
 
@@ -465,8 +471,10 @@ def parse_dict_header(value: str) -> dict[str, str | None]:
             result[item] = None
             continue
         name, value = item.split("=", 1)
-        if value[:1] == value[-1:] == '"':
-            value = unquote_header_value(value[1:-1])
+        # See parse_list_header(): parse_http_list() has already
+        # unescaped the quoted-string; strip only its outer quotes.
+        if len(value) > 1 and value[:1] == value[-1:] == '"':
+            value = value[1:-1]
         result[name] = value
     return result
 
